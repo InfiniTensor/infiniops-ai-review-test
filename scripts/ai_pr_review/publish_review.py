@@ -6,53 +6,11 @@ from __future__ import annotations
 import argparse
 import json
 import os
-import re
 import sys
 from pathlib import Path
 from typing import Any
 
-from collect_context import ApiError, Config, _request
-
-_HUNK = re.compile(r"^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@")
-
-
-def changed_lines(patch: str) -> set[tuple[str, int]]:
-    """Return changed line anchors from complete hunks, including deletions."""
-    anchors: set[tuple[str, int]] = set()
-    hunk: set[tuple[str, int]] = set()
-    old_left = new_left = 0
-    for row in patch.split("\n"):
-        match = _HUNK.match(row)
-        if match:
-            old_start, old_count, new_start, new_count = match.groups()
-            old_line, new_line = int(old_start), int(new_start)
-            old_left = int(old_count or "1")
-            new_left = int(new_count or "1")
-            hunk = set()
-            continue
-
-        if not (old_left or new_left) or row.startswith("\\"):
-            continue
-        if row.startswith("-") and old_left:
-            hunk.add(("LEFT", old_line))
-            old_line += 1
-            old_left -= 1
-        elif row.startswith("+") and new_left:
-            hunk.add(("RIGHT", new_line))
-            new_line += 1
-            new_left -= 1
-        elif row.startswith(" ") and old_left and new_left:
-            old_line += 1
-            new_line += 1
-            old_left -= 1
-            new_left -= 1
-        else:
-            old_left = new_left = 0
-            continue
-
-        if not (old_left or new_left):
-            anchors.update(hunk)
-    return anchors
+from collect_context import ApiError, Config, _request, changed_lines
 
 
 def _read_result(path: Path) -> Any:
@@ -60,6 +18,10 @@ def _read_result(path: Path) -> Any:
     if text.startswith("```json\n") and text.endswith("\n```"):
         text = text[len("```json\n") : -len("\n```")]
     return json.loads(text)
+
+
+def _details(title: str, body: str) -> str:
+    return f"<details><summary>{title}</summary>\n\n{body}\n\n</details>"
 
 
 def build_review(
@@ -121,17 +83,20 @@ def build_review(
         unanchored.append(body)
 
     sections = [
-        "## AI PR Review",
-        f"Head SHA: `{head_sha}`",
-        "### Verdict",
-        f"**Finding count:** B={counts['blocking']}, N={counts['non-blocking']}, G={len(gaps)}",
-        summary.strip(),
+        f"## AI PR Review · `{head_sha[:7]}`",
+        f"**{counts['blocking']} blocking · {counts['non-blocking']} non-blocking**"
+        f" · {len(comments)} inline · {len(unanchored)} unplaced · {len(gaps)} evidence gaps",
     ]
+    verdict = summary.strip()
+    if len(verdict) <= 200 and "\n" not in verdict:
+        sections.append(verdict)
+    else:
+        sections.append(_details("Overall assessment", verdict))
     if unanchored:
-        sections.extend(["### Findings without an inline location", *unanchored])
+        sections.append(_details("Findings without a changed line", "\n\n---\n\n".join(unanchored)))
     if gaps:
-        sections.extend(["### Evidence gaps", "\n".join(f"- {gap}" for gap in gaps)])
-    sections.append("AI review is advisory. Maintainer review and CI still apply.")
+        sections.append(_details("Evidence gaps", "\n".join(f"- {gap}" for gap in gaps)))
+    sections.append("Advisory only. Maintainer review and CI still apply.")
     return {
         "commit_id": head_sha,
         "event": "COMMENT",

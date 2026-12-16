@@ -17,7 +17,7 @@ Return a single JSON object, without Markdown fences or surrounding prose. Write
 
 ```json
 {
-  "summary": "State the overall assessment and the most important follow-up.",
+  "summary": "Give a one-sentence verdict in at most 200 characters. Leave all finding details to inline comments.",
   "findings": [
     {
       "severity": "blocking",
@@ -29,4 +29,6 @@ Return a single JSON object, without Markdown fences or surrounding prose. Write
 }
 ```
 
-Use `blocking` or `non-blocking` for each finding. Use the exact GitHub filename from `context/files.json`, a one-based file line number, and `RIGHT` for an added line or `LEFT` for a deleted line. For a renamed file, use its GitHub filename as listed in the snapshot. Set `location` to `null` for findings that apply across files or lack a changed-line anchor. Use empty arrays when there are no findings or evidence gaps. Keep API keys and other secrets out of the response.
+Read `context/inline_lines.json` before returning findings. It lists valid line numbers by GitHub filename and side. For each concrete issue, choose the changed line that causes it, even if the impact spans multiple files. Verify the actual code in the diff and check that the exact path, side and line are listed. Never guess a nearby line. Write a self-contained comment at that location. Do not repeat it in the verdict or evidence gaps.
+
+Use `blocking` or `non-blocking` for each finding. Use the exact GitHub filename from `context/files.json`, a one-based file line number, and `RIGHT` for an added line or `LEFT` for a deleted line. For a renamed file, use its GitHub filename as listed in the snapshot. Set `location` to `null` only when no changed line directly supports the finding. Use empty arrays when there are no findings or evidence gaps. Keep API keys and other secrets out of the response.
