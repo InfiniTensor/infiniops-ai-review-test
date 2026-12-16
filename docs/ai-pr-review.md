@@ -22,7 +22,7 @@ For every invocation, the workflow:
 2. Collects PR metadata, changed files, the diff, commits, issue comments, review comments, reviews, and check summaries through the GitHub REST API.
 3. Stores an immutable context artifact and records the PR head SHA observed at trigger time.
 4. Runs a read-only Codex review using the trusted review policy from the repository default branch and `REVIEW.md`.
-5. Submits a GitHub review with inline comments on validated changed lines. The review body includes the overall findings, evidence gaps, and any findings without a valid line anchor.
+5. Submits a GitHub review with inline comments on validated changed lines. The reviewer selects lines from `context/inline_lines.json`. The publisher independently checks each selection against the captured patches. The review shows counts and a short verdict. Expand the details for unplaced findings, evidence gaps or an unusually long verdict.
 6. Adds a rocket reaction after successfully publishing the review. It skips publication when the PR head or base changes during the run.
 
 If the workflow itself fails, it posts an infrastructure-failure comment. That failure is not a code-review conclusion.
