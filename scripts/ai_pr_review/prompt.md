@@ -13,19 +13,19 @@ Apply `REVIEW.md` to correctness, API compatibility, platform impact, test cover
 
 ## Output
 
-Return a single JSON object, without Markdown fences or surrounding prose. Write all review text in English. Use this structure.
+Return a single JSON object, without Markdown fences or surrounding prose. Write the summary, every finding and all evidence gaps in concise Simplified Chinese, even when the PR or earlier comments are in English. Keep JSON keys, severity values, sides, paths, identifiers, commands and literal error messages unchanged. Express the REVIEW.md verdict in Chinese (建议通过、建议通过并考虑以下改进、建议修改 or 证据不足). Lead with the concrete problem, then explain its impact and suggest a fix. Avoid repeating the severity, file path or line number shown by GitHub. Use this structure.
 
 ```json
 {
-  "summary": "Give a one-sentence verdict in at most 200 characters. Leave all finding details to inline comments.",
+  "summary": "用一句话给出审查结论，尽量控制在 60 字以内，具体问题留在行内评论。",
   "findings": [
     {
       "severity": "blocking",
-      "body": "Short title.\n\nEvidence: Cite the specific behavior.\nImpact: Explain the consequence.\nSuggestion: Propose a concrete fix.",
+      "body": "简述具体问题。\n\n说明什么情况下会出现什么后果，并给出可执行的修改建议。",
       "location": {"path": "src/example.h", "line": 42, "side": "RIGHT"}
     }
   ],
-  "evidence_gaps": ["Describe the missing evidence and how to obtain it."]
+  "evidence_gaps": ["说明还缺哪些证据，以及如何验证。"]
 }
 ```
 
