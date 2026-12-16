@@ -63,7 +63,8 @@ def build_review(
         if not isinstance(body, str) or not body.strip():
             raise ValueError("each finding requires a comment body")
         counts[severity] += 1
-        body = f"**{severity.capitalize()}**\n\n{body.strip()}"
+        label = "阻塞" if severity == "blocking" else "非阻塞"
+        body = f"**{label}**\n\n{body.strip()}"
 
         location = finding.get("location")
         if isinstance(location, dict):
@@ -83,24 +84,22 @@ def build_review(
         unanchored.append(body)
 
     sections = [
-        f"## AI PR Review · `{head_sha[:7]}`",
-        f"**{counts['blocking']} blocking · {counts['non-blocking']} non-blocking**"
-        f" · {len(comments)} inline · {len(unanchored)} unplaced · {len(gaps)} evidence gaps",
+        f"## AI 代码审查 · `{head_sha[:7]}`",
+        f"**{counts['blocking']} 项阻塞 · {counts['non-blocking']} 项非阻塞**"
+        f" · {len(comments)} 条行内评论 · {len(unanchored)} 条未定位 · {len(gaps)} 项待验证",
     ]
     verdict = summary.strip()
     if len(verdict) <= 200 and "\n" not in verdict:
         sections.append(verdict)
     else:
-        sections.append(_details("Overall assessment", verdict))
+        sections.append(_details("审查结论", verdict))
     if unanchored:
         sections.append(
-            _details("Findings without a changed line", "\n\n---\n\n".join(unanchored))
+            _details("未定位到具体变更行的问题", "\n\n---\n\n".join(unanchored))
         )
     if gaps:
-        sections.append(
-            _details("Evidence gaps", "\n".join(f"- {gap}" for gap in gaps))
-        )
-    sections.append("Advisory only. Maintainer review and CI still apply.")
+        sections.append(_details("待验证事项", "\n".join(f"- {gap}" for gap in gaps)))
+    sections.append("AI 审查仅供参考，仍需维护者审核和 CI 验证。")
     return {
         "commit_id": head_sha,
         "event": "COMMENT",
