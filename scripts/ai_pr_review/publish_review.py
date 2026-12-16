@@ -93,9 +93,13 @@ def build_review(
     else:
         sections.append(_details("Overall assessment", verdict))
     if unanchored:
-        sections.append(_details("Findings without a changed line", "\n\n---\n\n".join(unanchored)))
+        sections.append(
+            _details("Findings without a changed line", "\n\n---\n\n".join(unanchored))
+        )
     if gaps:
-        sections.append(_details("Evidence gaps", "\n".join(f"- {gap}" for gap in gaps)))
+        sections.append(
+            _details("Evidence gaps", "\n".join(f"- {gap}" for gap in gaps))
+        )
     sections.append("Advisory only. Maintainer review and CI still apply.")
     return {
         "commit_id": head_sha,
