@@ -1,0 +1,83 @@
+name: Fallback drill
+on:
+  push:
+    branches: [test/fallback-invalid-output]
+permissions: {}
+jobs:
+  capture:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+      issues: read
+      checks: read
+    env:
+      NUMBER: '10'
+      SHA: '337870b32fdedf1dd640e6e7e941ad6efe6b2db7'
+    outputs:
+      pr_number: '10'
+      head_sha: '337870b32fdedf1dd640e6e7e941ad6efe6b2db7'
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Collect read-only PR context
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ env.NUMBER }}
+          OUTPUT_DIR: context
+          HEAD_SHA: ${{ env.SHA }}
+        run: |
+          set -euo pipefail
+          python "$GITHUB_WORKSPACE/scripts/ai_pr_review/collect_context.py" \
+            --owner "${GITHUB_REPOSITORY%%/*}" \
+            --repo "${GITHUB_REPOSITORY##*/}" \
+            --pr "$PR_NUMBER" \
+            --expected-head-sha "$HEAD_SHA" \
+            --output "$OUTPUT_DIR"
+
+      - name: Store immutable snapshot
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: ai-pr-review-context-${{ env.NUMBER }}-${{ env.SHA }}
+          path: context
+          retention-days: 7
+          if-no-files-found: error
+
+  primary:
+    needs: capture
+    permissions:
+      contents: read
+    uses: ./.github/workflows/ai-review-attempt.yml
+    with:
+      pr: ${{ needs.capture.outputs.pr_number }}
+      sha: ${{ needs.capture.outputs.head_sha }}
+      slot: primary
+      model: ${{ vars.INFINIPLAN_MODEL }}
+      effort: ${{ vars.INFINIPLAN_EFFORT }}
+    secrets:
+      INFINIPLAN_API_KEY: ${{ secrets.INFINIPLAN_API_KEY }}
+
+  fallback:
+    needs: [capture, primary]
+    if: needs.primary.outputs.status == 'retry'
+    permissions:
+      contents: read
+    uses: ./.github/workflows/ai-review-attempt.yml
+    with:
+      pr: ${{ needs.capture.outputs.pr_number }}
+      sha: ${{ needs.capture.outputs.head_sha }}
+      slot: fallback
+      model: ${{ vars.INFINIPLAN_FALLBACK_MODEL }}
+      effort: ${{ vars.INFINIPLAN_FALLBACK_EFFORT }}
+    secrets:
+      INFINIPLAN_API_KEY: ${{ secrets.INFINIPLAN_API_KEY }}
+
+  verify:
+    needs: [primary, fallback]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          test "${{ needs.primary.outputs.status }}" = retry
+          test "${{ needs.fallback.outputs.status }}" = valid

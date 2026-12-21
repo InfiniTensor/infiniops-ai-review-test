@@ -66,7 +66,11 @@ jobs:
           test "$(git -C pr-head rev-parse HEAD)" = "$HEAD_SHA"
           printf '%s\n' "$HEAD_SHA" > context/head.sha
 
+      - name: Simulate malformed primary output
+        if: inputs.slot == 'primary'
+        run: echo '{}' > review.json
       - name: Run Codex review
+        if: inputs.slot == 'fallback'
         id: infer
         continue-on-error: true
         timeout-minutes: 25
@@ -85,7 +89,7 @@ jobs:
       - name: Check review before handing off to publisher
         id: validate
         env:
-          OUTCOME: ${{ steps.infer.outcome }}
+          OUTCOME: ${{ inputs.slot == 'primary' && 'success' || steps.infer.outcome }}
           HEAD_SHA: ${{ inputs.sha }}
         run: |
           python scripts/ai_pr_review/validate_result.py
