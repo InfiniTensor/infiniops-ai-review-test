@@ -18,11 +18,11 @@ def eligible(pr: dict, event: dict) -> bool:
             "COLLABORATOR",
         } and comment["body"] in {"/ai-pr-review", "/ai-pr-review --recheck"}
     return (
-        event["action"] in {"opened", "ready_for_review"}
+        event["workflow_run"]["event"] == "pull_request"
         and pr["author_association"] == "MEMBER"
         and pr["user"]["type"] == "User"
         and not pr["draft"]
-        and pr["head"]["sha"] == event["pull_request"]["head"]["sha"]
+        and pr["head"]["sha"] == event["workflow_run"]["head_sha"]
     )
 
 
@@ -37,7 +37,8 @@ def reviewed(reviews, sha: str) -> bool:
 
 def main():
     event = json.loads(Path(os.environ["GITHUB_EVENT_PATH"]).read_text())
-    number = (event.get("pull_request") or event["issue"])["number"]
+    run = event.get("workflow_run")
+    number = 0 if run else event["issue"]["number"]
     owner, repo = os.environ["GITHUB_REPOSITORY"].split("/")
     cfg = Config(
         owner,
@@ -47,6 +48,31 @@ def main():
         os.environ["GITHUB_TOKEN"],
         os.environ["GITHUB_API_URL"],
     )
+    if run:
+        # Fork run payloads can omit pull_requests. Resolve by repository and
+        # branch, then check the exact head and membership against the live PR.
+        source = run.get("head_repository") or {}
+        if not source.get("owner") or not run.get("head_branch"):
+            return
+        head = f"{source['owner']['login']}:{run['head_branch']}"
+        matches = [
+            pr["number"]
+            for pr in _request(
+                cfg,
+                f"repos/{cfg.repo_slug}/pulls",
+                params={"state": "open", "head": head, "per_page": 100},
+            )
+            if pr["head"]["sha"] == run["head_sha"]
+            and (pr["head"].get("repo") or {}).get("id") == source["id"]
+            and (
+                not run.get("pull_requests")
+                or any(ref["number"] == pr["number"] for ref in run["pull_requests"])
+            )
+        ]
+        if len(matches) != 1:
+            print("No unique open PR for this run.")
+            return
+        number = matches[0]
     path = f"repos/{cfg.repo_slug}/pulls/{number}"
     pr = _request(cfg, path)
     if not eligible(pr, event):
