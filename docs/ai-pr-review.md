@@ -118,6 +118,8 @@ The setting **Allow GitHub Actions to create and approve pull requests** is not 
 
 ## Security boundary
 
+A permissions-free pull request workflow signals the default branch through `workflow_run`. The reviewer reads no artifacts or scripts from that run. It resolves the open PR from GitHub metadata and rechecks membership, draft status and SHA before capture.
+
 - The workflow, collector, publisher, prompt, and review policy come from the trusted default branch.
 - Pull-request text and code are treated as untrusted review data.
 - PR-controlled text is never interpolated into a shell command.
