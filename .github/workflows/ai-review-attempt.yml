@@ -30,7 +30,7 @@ permissions:
 jobs:
   attempt:
     runs-on: ubuntu-latest
-    timeout-minutes: 32
+    timeout-minutes: ${{ inputs.slot == 'fallback' && 67 || 32 }}
     outputs:
       status: ${{ steps.validate.outputs.status }}
     steps:
@@ -69,7 +69,7 @@ jobs:
       - name: Run Codex review
         id: infer
         continue-on-error: true
-        timeout-minutes: 25
+        timeout-minutes: ${{ inputs.slot == 'fallback' && 60 || 25 }}
         uses: openai/codex-action@306c6a196a99dcc6582530c396a19d2672d5e9ec # v1.14.0
         with:
           openai-api-key: ${{ secrets.INFINIPLAN_API_KEY }}

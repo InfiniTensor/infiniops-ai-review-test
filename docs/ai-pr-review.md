@@ -92,7 +92,7 @@ Configure two model IDs and their reasoning efforts as repository variables. Bot
 | Primary | `INFINIPLAN_MODEL` | `INFINIPLAN_EFFORT` |
 | Fallback | `INFINIPLAN_FALLBACK_MODEL` | `INFINIPLAN_FALLBACK_EFFORT` |
 
-The primary and fallback run in separate read-only jobs. Each Codex step has 25 minutes. A failed model step or missing/invalid review JSON triggers one fallback attempt. A valid review with zero findings is a success. Capture, checkout, artifact and publication errors do not initiate a second review. A separate job publishes one validated result and identifies the configured model.
+The primary and fallback run in separate read-only jobs. The primary Codex step has 25 minutes. The fallback retains a 60-minute limit for larger reviews. A failed model step or missing/invalid review JSON triggers one fallback attempt. A valid review with zero findings is a success. Capture, checkout, artifact and publication errors do not initiate a second review. A separate job publishes one validated result and identifies the configured model.
 
 ### 4. Workflow permissions
 
