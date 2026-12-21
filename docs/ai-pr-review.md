@@ -2,6 +2,8 @@
 
 Set the Actions variable `AI_REVIEW_AUTO_ENABLED=true` to review non-draft PRs opened by organization members and drafts marked ready by their authors or maintainers. A push alone does not trigger a review. Automatic runs skip previously reviewed PR heads. Manual commands remain available on drafts and bypass deduplication. The review follows the repository root `REVIEW.md`, posts advisory findings on the pull request, and does not replace maintainer review, required approvals, or CI.
 
+The repository token may see a private member as a collaborator. For a controlled test, `AI_REVIEW_VERIFIED_MEMBER_IDS` can list space-separated numeric GitHub user IDs verified separately by an organization administrator. This is a static exception. Remove entries after testing or when membership changes. Other collaborators require a manual command.
+
 ## How it works
 
 A repository owner, member, or collaborator posts this comment on a pull request:
