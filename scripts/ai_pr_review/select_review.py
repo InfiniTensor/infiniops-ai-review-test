@@ -19,7 +19,10 @@ def eligible(pr: dict, event: dict) -> bool:
         } and comment["body"] in {"/ai-pr-review", "/ai-pr-review --recheck"}
     return (
         event["workflow_run"]["event"] == "pull_request"
-        and pr["author_association"] == "MEMBER"
+        and (
+            pr["author_association"] == "MEMBER"
+            or str(pr["user"].get("id")) in os.getenv("VERIFIED_MEMBER_IDS", "").split()
+        )
         and pr["user"]["type"] == "User"
         and not pr["draft"]
         and pr["head"]["sha"] == event["workflow_run"]["head_sha"]
@@ -75,6 +78,7 @@ def main():
         number = matches[0]
     path = f"repos/{cfg.repo_slug}/pulls/{number}"
     pr = _request(cfg, path)
+    print("PR association:", pr["author_association"], "draft:", pr["draft"])
     if not eligible(pr, event):
         print("Skipped ineligible or stale event.")
         return
